@@ -1,10 +1,13 @@
+import React from "react";
 import { Routes, Route } from "react-router-dom";
+
 import Navbar from "@/components/organisms/Navbar";
 import Newsletter from "@/components/organisms/Newsletter";
 import Footer from "@/components/organisms/Footer";
 import ProductCard from "@/components/atoms/card";
 import HeroSection from "@/components/HeroSection";
 import Testimonials from "@/components/organisms/testimonials";
+
 import ProductPage from "./pages/ProductPage.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
 import SignupPage from "./pages/SignupPage.jsx";
@@ -12,14 +15,18 @@ import CartPage from "./pages/CartPage.jsx";
 import ShippingPage from "./pages/ShippingPage.jsx";
 import PaymentPage from "./pages/Payment.jsx";
 import NotFound from "./pages/NotFound.jsx";
-import AgeGate from "./components/organisms/AgeGate"; 
+import AgeGate from "./components/organisms/AgeGate";
 import OrderSuccess from "./pages/OrderSucess.jsx";
 import OrderError from "./pages/OrderError.jsx";
+
+
+import ProductDetail from "./pages/ProductDetails.jsx";
 
 export default function App() {
   return (
     <AgeGate>
       <Routes>
+        
         <Route
           path="/"
           element={
@@ -57,14 +64,23 @@ export default function App() {
           }
         />
 
+        
         <Route path="/product" element={<ProductPage />} />
+        <Route path="/products" element={<ProductPage />} /> {/* alias */}
+
+        <Route path="/product/:id" element={<ProductDetail />} />
+
+       
         <Route path="/login" element={<LoginPage />} />
         <Route path="/signup" element={<SignupPage />} />
         <Route path="/cart" element={<CartPage />} />
         <Route path="/shipping" element={<ShippingPage />} />
         <Route path="/payment" element={<PaymentPage />} />
+
+
         <Route path="/order/success" element={<OrderSuccess />} />
         <Route path="/order/error" element={<OrderError />} />
+
 
         <Route path="*" element={<NotFound />} />
       </Routes>
