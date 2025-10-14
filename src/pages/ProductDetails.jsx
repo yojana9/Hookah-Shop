@@ -1,4 +1,3 @@
-// src/pages/ProductDetails.jsx (or ProductDetail.jsx)
 import React, { useEffect, useRef, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import Navbar from "@/components/organisms/Navbar";
@@ -6,26 +5,36 @@ import Footer from "@/components/organisms/Footer";
 import { mediaUrl, fetchProductById } from "@/api/strapi";
 
 export default function ProductDetail() {
-  const { slugOrId, id } = useParams();
-  const key = slugOrId ?? id;
+  const { slugOrId } = useParams(); // Make sure your route is /product/:slugOrId
+  const key = slugOrId;
 
   const [item, setItem] = useState(null);
   const [err, setErr] = useState("");
   const [loading, setLoading] = useState(true);
 
   const alive = useRef(true);
+
   useEffect(() => {
     alive.current = true;
     const ctrl = new AbortController();
 
-    (async () => {
+    async function loadProduct() {
       try {
         setLoading(true);
         setErr("");
-        const product = await fetchProductById(key, { populate: "*" });
+
+        if (!key) {
+          setErr("No product specified");
+          return;
+        }
+
+        // Fetch product by slug or ID
+        const product = await fetchProductById(key);
         if (!alive.current || ctrl.signal.aborted) return;
+
         setItem(product);
-        console.log("[Detail] final image URL:", mediaUrl(product.imageUrl || ""));
+        console.log("[ProductDetail] Fetched product:", product);
+        console.log("item", item)
       } catch (e) {
         if (e.name !== "AbortError" && alive.current) {
           console.error("[ProductDetail] error:", e);
@@ -34,7 +43,9 @@ export default function ProductDetail() {
       } finally {
         if (alive.current) setLoading(false);
       }
-    })();
+    }
+
+    loadProduct();
 
     return () => {
       alive.current = false;
@@ -55,6 +66,7 @@ export default function ProductDetail() {
           ← Back to products
         </Link>
 
+        {/* Loading Skeleton */}
         {loading && (
           <div className="grid lg:grid-cols-2 gap-8 mt-6">
             <div className={imgBoxCls}>
@@ -69,15 +81,19 @@ export default function ProductDetail() {
           </div>
         )}
 
+        {/* Error Message */}
         {!loading && err && (
           <p className="py-10 text-center text-red-600">{err}</p>
         )}
 
+        {/* Product Details */}
         {!loading && !err && item && (
           <div className="grid lg:grid-cols-2 gap-8 mt-6">
             <div className={imgBoxCls}>
-              <img
-                src={mediaUrl(item.imageUrl) || "/h2.png"}
+              {console.log(item.imageUrl)}             
+               <img
+
+                src={mediaUrl(item.imageUrl) || "/placeholder.png"}
                 alt={item.title || "Product image"}
                 width={640}
                 height={640}

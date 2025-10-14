@@ -112,7 +112,7 @@ export default function ProductPage() {
             <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {items.map((p) => {
                 if (!p) return null;
-                const id = p.id;
+                const id = p.slug;
                 const title = p.title ?? "Untitled";
                 const price = p.price ?? null;
                 const rating = typeof p.rating === "number" ? p.rating : 4.3;

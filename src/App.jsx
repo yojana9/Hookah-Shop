@@ -68,7 +68,7 @@ export default function App() {
         <Route path="/product" element={<ProductPage />} />
         <Route path="/products" element={<ProductPage />} /> {/* alias */}
 
-        <Route path="/product/:id" element={<ProductDetail />} />
+        <Route path="/product/:slugOrId" element={<ProductDetail />} />
 
        
         <Route path="/login" element={<LoginPage />} />
