@@ -1,108 +1,116 @@
 // src/api/strapi.js
+export const API_URL =
+  import.meta?.env?.VITE_STRAPI_URL?.replace(/\/$/, "") || "http://localhost:1337";
 
-// Base API URL (remove trailing slash)
-const BASE = (import.meta.env.VITE_API_URL || "http://localhost:1337").replace(/\/+$/, "");
+export const mediaUrl = (u) => {
+  if (!u) return "";
+  // If Strapi gives a relative path (/uploads/....), prefix with API_URL
+  return u.startsWith("http") ? u : `${API_URL}${u}`;
+};
 
-// Turn relative file paths into absolute URLs
-export function mediaUrl(u) {
-  if (!u) return "/placeholder.png";
-  return /^https?:\/\//i.test(u) ? u : `${BASE}${u.startsWith("/") ? "" : "/"}${u}`;
-}
-
-// Resolve various Strapi media formats to a usable URL
-function resolveImg(img) {
-  if (!img) return "";
-
-  // Case 1: direct URL string
-  if (typeof img === "string") return img;
-
-  // Case 2: old format { url, formats }
-  if (img.url || img.formats) {
-    return img.url || img.formats?.thumbnail?.url || "";
-  }
-
-  // Case 3: repeatable media: { data: [ { attributes: { url, formats } } ] }
-  if (Array.isArray(img.data)) {
-    const first = img.data[0];
-    return (
-      first?.attributes?.url ||
-      first?.attributes?.formats?.thumbnail?.url ||
-      first?.url ||
-      ""
-    );
-  }
-
-  // Case 4: single media: { data: { attributes: { url, formats } } }
-  if (img.data && !Array.isArray(img.data)) {
-    const a = img.data.attributes || {};
-    return a.url || a.formats?.thumbnail?.url || img.data.url || "";
-  }
-
-  // Fallback
-  return "";
-}
-
-// Fetch all products
-export async function fetchProducts(query = "populate=*&sort=createdAt:desc&pagination[limit]=24") {
-  const url = `${BASE}/api/products?${query}`;
-  const res = await fetch(url, { headers: { Accept: "application/json" } });
-
+// Generic fetch helper
+async function fetchJSON(path) {
+  const url = path.startsWith("http") ? path : `${API_URL}${path}`;
+  const res = await fetch(url);
   if (!res.ok) {
-    const txt = await res.text();
-    throw new Error(`HTTP ${res.status} → ${txt}`);
+    const txt = await res.text().catch(() => "");
+    throw new Error(`Strapi error ${res.status}: ${txt || res.statusText}`);
   }
-
-  const { data } = await res.json();
-  return Array.isArray(data) ? data : [];
+  return res.json();
 }
 
-
-
-export async function fetchProductById(idOrSlug, { populate = "*" } = {}) {
-  if (!idOrSlug) throw new Error("Missing product identifier");
-
-  const isNumeric = /^\d+$/.test(String(idOrSlug).trim());
-  const url = `${BASE}/api/products`;
-
-  // Encode the filter value explicitly
-  const filterValue = encodeURIComponent(String(idOrSlug).trim());
-  const query = isNumeric
-    ? `filters[id][$eq]=${filterValue}&populate=${encodeURIComponent(populate)}`
-    : `filters[slug][$eq]=${filterValue}&populate=${encodeURIComponent(populate)}`;
-
-  const finalUrl = `${url}?${query}`;
-  console.log("[Strapi] Fetching:", finalUrl);
-
-  const res = await fetch(finalUrl, { headers: { Accept: "application/json" } });
-  const ct = res.headers.get("content-type") || "";
-  if (!ct.includes("application/json")) {
-    const text = await res.text();
-    throw new Error(`Expected JSON but got ${ct}. Snippet: ${text.slice(0, 120)}`);
-  }
-
-  const json = await res.json();
-  console.log (json)
-  const a = json.data
-  
-
-
-  console.log("this", a)
-
-  // Detect and resolve main image
-  const imageUrl =
-    resolveImg(a[0].image) ||
-    resolveImg(a[0].image) ||
-    resolveImg(a[0].gallery) ||
-    resolveImg(a[0].cover) ||
+/**
+ * Pick the best available URL from a Strapi media object:
+ *  - image.url
+ *  - image.formats.large.url
+ *  - image.formats.medium.url
+ *  - image.formats.small.url
+ *  - image.formats.thumbnail.url
+ */
+function pickImageUrl(img) {
+  if (!img || typeof img !== "object") return "";
+  const tryUrl =
+    img.url ||
+    img.formats?.large?.url ||
+    img.formats?.medium?.url ||
+    img.formats?.small?.url ||
+    img.formats?.thumbnail?.url ||
     "";
- 
+  return tryUrl ? mediaUrl(tryUrl) : "";
+}
+
+/**
+ * Normalize a product record from your API shape (flattened attributes).
+ * Adds: imageUrl (string), imagesUrls (array) just in case you have a list later.
+ */
+function normalizeProduct(a = {}) {
+  // Handle possible variants of where image data might live
+  const rawSingle =
+    a.image?.data?.attributes || // classic v4 nested response
+    a.image ||                   // your current flattened object
+    null;
+
+  const rawFromArray =
+    Array.isArray(a.images?.data)
+      ? a.images.data.map((n) => n?.attributes).filter(Boolean)
+      : Array.isArray(a.images)
+      ? a.images
+      : [];
+
+  const firstArrayImage = rawFromArray.length ? rawFromArray[0] : null;
+
+  const imageUrl =
+    pickImageUrl(rawSingle) ||
+    pickImageUrl(firstArrayImage) ||
+    (typeof a.imageUrl === "string" ? mediaUrl(a.imageUrl) : "");
+
   return {
-    id: a[0].id,
-    slug: a[0].slug,
-    title: a[0].title ?? "yojana",
-    price: typeof a[0].price === "number" ? a[0].price : null,
-    description: a[0].description[0].children[0].text ?? "",
-    category: a.category ?? "",
+    id: a.id,
+    slug: a.slug || a.id,
+    title: a.title || "Untitled",
+    price: typeof a.price === "number" ? a.price : null,
+    mrp: typeof a.mrp === "number" ? a.mrp : null,
+    rating: typeof a.rating === "number" ? a.rating : 0,
+    description: a.description,
+    stock: !!a.stock,
+    colors: a.colors,
+    // normalized urls
     imageUrl,
+    imagesUrls: rawFromArray.map(pickImageUrl).filter(Boolean),
+    // keep original fields too
+    ...a,
   };
+}
+
+/* ----------------- Public API ----------------- */
+
+export async function fetchProducts(query = "populate=*&sort=createdAt:desc") {
+  const qs =
+    typeof query === "string"
+      ? query
+      : new URLSearchParams(query).toString();
+
+  const data = await fetchJSON(`/api/products?${qs}`);
+  const rows = Array.isArray(data?.data) ? data.data.map((d) => d) : data?.data || data || [];
+  return rows.map(normalizeProduct);
+}
+
+export async function fetchProductById(slugOrId, query = { populate: "*" }) {
+  const qs =
+    typeof query === "string"
+      ? query
+      : new URLSearchParams(query).toString();
+
+  const isNumeric = /^\d+$/.test(String(slugOrId));
+  const path = isNumeric
+    ? `/api/products/${slugOrId}?${qs}`
+    : `/api/products?filters[slug][$eq]=${encodeURIComponent(slugOrId)}&${qs}`;
+
+  const json = await fetchJSON(path);
+  const node = isNumeric ? json?.data : json?.data?.[0] || json?.data?.[0]?.attributes || null;
+
+  if (!node) throw new Error("Product not found");
+  // Your API looks flattened already; if it’s the classic v4 shape, lift attributes
+  const flat = node.attributes ? { id: node.id, ...node.attributes } : node;
+  return normalizeProduct(flat);
 }
