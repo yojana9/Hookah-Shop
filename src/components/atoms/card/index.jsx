@@ -26,7 +26,6 @@ const normalizeBadge = (b) =>
       }
     : null;
 
-
 const ProductCard = memo(function ProductCard({
   id,
   title,
@@ -91,7 +90,6 @@ const ProductCard = memo(function ProductCard({
             }}
           />
 
-          
           <div className="absolute bottom-4 left-1/2 -translate-x-1/2 w-[75%] max-w-[300px] opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-hover:translate-y-0 transition-all duration-200">
             <Button
               variant="deep"
@@ -106,7 +104,6 @@ const ProductCard = memo(function ProductCard({
       </div>
 
       <div className="w-full mt-3">
-        
         <Header text={title} size="small" className="text-black sm:text-xl" />
 
         {(rating || reviewsCount) && (
@@ -142,7 +139,7 @@ const ProductCard = memo(function ProductCard({
   );
 });
 
-function ProductCardGallery() {
+function ProductCardGallery({ showButton = true }) {
   const products = useMemo(() => initialProducts, []);
   const [wishlist, setWishlist] = useState(new Set());
   const [cart, setCart] = useState({});
@@ -204,7 +201,6 @@ function ProductCardGallery() {
   return (
     <section className="max-w-7xl mx-auto px-6 lg:px-4 py-10">
       <div className="flex items-center justify-between mb-6">
-      
         <Header
           text="Just Arrived"
           className="text-[40px] leading-none font-extrabold tracking-tight uppercase"
@@ -252,11 +248,13 @@ function ProductCardGallery() {
         </div>
       </div>
 
-      <div className="mt-10 flex justify-center">
-        <button className="h-[28px] px-4 rounded-full border-[1.5px] border-[#3B007B] text-[#3B007B] text-[11px] font-extrabold uppercase tracking-[0.02em]">
-          SHOP ALL
-        </button>
-      </div>
+      {showButton && (
+        <div className="mt-10 flex justify-center">
+          <button className="h-[28px] px-4 rounded-full border-[1.5px] border-[#3B007B] text-[#3B007B] text-[11px] font-extrabold uppercase tracking-[0.02em]">
+            SHOP ALL
+          </button>
+        </div>
+      )}
     </section>
   );
 }

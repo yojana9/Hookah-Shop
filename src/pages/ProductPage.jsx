@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import Navbar from "@/components/organisms/Navbar";
 import Footer from "@/components/organisms/Footer";
 import HeroBanner from "@/components/organisms/HeroBanner";
+import Header from "@/components/atoms/header";
 import { fetchProducts, mediaUrl } from "@/api/strapi";
 
 export default function ProductPage() {
@@ -97,7 +98,12 @@ export default function ProductPage() {
 
         <section className="mx-auto max-w-[1240px] px-4 sm:px-6 lg:px-8 py-10">
           <div className="mb-6 flex items-center justify-between">
-            <h2 className="text-2xl font-semibold">All Hookah Products</h2>
+            {/* ⬇️ Replaced plain h2 with Header component */}
+            <Header
+              text="ALL HOOKAH PRODUCTS"
+              size="medium"
+              className="!mb-0"
+            />
             <span className="text-xs text-gray-500">
               {loading ? "Loading…" : `items: ${items.length}`}
             </span>
