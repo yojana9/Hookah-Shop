@@ -1,3 +1,4 @@
+
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 
@@ -8,8 +9,9 @@ import ProductCardGallery from "@/components/atoms/card";
 import Header from "@/components/atoms/header";
 
 import { mediaUrl, fetchProductById } from "@/api/strapi";
+import { useCart } from "@/context/CartProvider"; 
 
-/* ====================== Small helpers ====================== */
+
 function Stars({ value = 0, className = "" }) {
   const full = Math.round(value);
   return (
@@ -54,7 +56,7 @@ function mapNamedColor(name = "") {
   return m[name.toLowerCase()] || "#9CA3AF";
 }
 
-/* ====================== Review form pieces ====================== */
+
 function RatingInput({ value, onChange }) {
   return (
     <div className="flex items-center gap-1">
@@ -188,9 +190,10 @@ function ReviewForm({ onCancel, onSubmit }) {
   );
 }
 
-/* ====================== Page ====================== */
+
 export default function ProductDetail() {
   const { slugOrId } = useParams();
+  const { add } = useCart(); 
   const [item, setItem] = useState(null);
   const [err, setErr] = useState("");
   const [loading, setLoading] = useState(true);
@@ -201,6 +204,7 @@ export default function ProductDetail() {
   const [tab, setTab] = useState("reviews");
   const [showReviewForm, setShowReviewForm] = useState(false);
 
+  const [justAdded, setJustAdded] = useState(false);
   const alive = useRef(true);
 
   useEffect(() => {
@@ -232,6 +236,7 @@ export default function ProductDetail() {
           price: Number(p.price ?? 0),
           mrp: Number(p.mrp ?? 0),
           rating: Number(p.rating ?? 0),
+          stock: p.stock ?? true, 
           imageUrl: mediaUrl(imageUrl),
           colors,
         });
@@ -260,6 +265,21 @@ export default function ProductDetail() {
     while (imgs.length < 3 && imgs.length > 0) imgs.push(imgs[0]);
     return imgs.slice(0, 3);
   }, [thumbs, item?.imageUrl]);
+
+ 
+  function handleAddToCart() {
+    if (!item) return;
+    const payload = {
+      productId: item.id,                         
+      title: item.title,
+      price: Number(item.price || 0),
+      image: item.imageUrl || displayThumbs[0] || "",
+      color: activeColor || undefined,
+    };
+    add(payload, Math.max(1, qty));
+    setJustAdded(true);
+    setTimeout(() => setJustAdded(false), 1500);
+  }
 
   if (loading) {
     return (
@@ -295,7 +315,7 @@ export default function ProductDetail() {
       <Navbar />
 
       <main className="flex-1 w-full max-w-[1200px] mx-auto px-4 py-6">
-        {/* Breadcrumb */}
+        
         <div className="flex items-center gap-2 text-xs text-gray-500 mb-6">
           <Link to="/" className="hover:text-gray-700">Home</Link>
           <span>›</span>
@@ -306,9 +326,9 @@ export default function ProductDetail() {
           <span className="text-gray-900">{item.title}</span>
         </div>
 
-        {/* Top section */}
+      
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-16 mb-10">
-          {/* Gallery */}
+          
           <div className="flex gap-4">
             <div className="hidden sm:flex flex-col gap-4">
               {(displayThumbs.length ? displayThumbs : [item.imageUrl]).map((t, i) => (
@@ -338,7 +358,7 @@ export default function ProductDetail() {
             </div>
           </div>
 
-          {/* Info */}
+          
           <div>
             <Header text={item.title} size="large" className="mb-2 text-left" />
 
@@ -364,7 +384,7 @@ export default function ProductDetail() {
               Or 4 interest-free payments of ${(item.price / 4).toFixed(2)} with
             </p>
 
-            {/* Color */}
+          
             {item.colors?.length > 0 && (
               <div className="mb-5">
                 <div className="text-sm text-gray-900 mb-2">
@@ -378,9 +398,7 @@ export default function ProductDetail() {
                       className={`w-6 h-6 rounded-full border-2 ${
                         activeColor === c.name ? "border-gray-900 ring ring-gray-200" : "border-gray-300"
                       }`}
-                      style={{
-                        background: c.hex || mapNamedColor(c.name),
-                      }}
+                      style={{ background: c.hex || mapNamedColor(c.name) }}
                       title={c.name}
                     />
                   ))}
@@ -388,7 +406,7 @@ export default function ProductDetail() {
               </div>
             )}
 
-            {/* Qty */}
+          
             <div className="mb-4">
               <div className="text-sm text-gray-900 mb-2">Quantity:</div>
               <div className="inline-flex items-center rounded-full border border-gray-300 overflow-hidden">
@@ -408,17 +426,22 @@ export default function ProductDetail() {
               </div>
             </div>
 
-            {/* Stock */}
+            
             <div className="mb-5">
               <span className={`text-sm font-medium ${item.stock ? "text-emerald-600" : "text-red-600"}`}>
                 {item.stock ? "In stock" : "Out of stock"}
               </span>
             </div>
 
-            {/* CTA row */}
+            
             <div className="flex items-center gap-4 mb-6">
-              <button className="inline-flex items-center gap-2 px-4 py-3 rounded-full text-sm font-medium text-white bg-purple-800 hover:bg-purple-900">
-                ADD TO CART
+              <button
+                className="inline-flex items-center gap-2 px-4 py-3 rounded-full text-sm font-medium text-white bg-purple-800 hover:bg-purple-900 disabled:opacity-50"
+                onClick={handleAddToCart}
+                disabled={!item.stock || qty < 1}
+                aria-disabled={!item.stock || qty < 1}
+              >
+                {justAdded ? "ADDED ✅" : "ADD TO CART"}
               </button>
 
               <button className="inline-flex items-center gap-2 px-4 py-3 rounded-full border border-gray-300 text-sm">
@@ -431,7 +454,7 @@ export default function ProductDetail() {
           </div>
         </div>
 
-        {/* Tabs */}
+      
         <div className="border-t border-gray-200">
           <div className="flex items-center gap-10 border-b border-gray-200">
             {[
@@ -463,12 +486,11 @@ export default function ProductDetail() {
 
             {tab === "specs" && <p className="text-sm text-gray-600">No specifications provided.</p>}
 
-            {/* ================== REVIEWS ================== */}
+            
             {tab === "reviews" && (
               <section className="mx-auto max-w-5xl">
-                {/* Tighter grid + smaller left column */}
                 <div className="grid grid-cols-1 md:grid-cols-[180px_minmax(0,1fr)] gap-6">
-                  {/* ROW 1 */}
+                  
                   <div className="hidden md:block" />
                   <div>
                     <div className="flex items-center justify-end gap-2 mb-3">
@@ -503,7 +525,7 @@ export default function ProductDetail() {
                     )}
                   </div>
 
-                  {/* ROW 2 */}
+                  
                   <aside>
                     <div className="text-[11px] text-gray-600 mb-1.5">Overall rating</div>
                     <div className="flex items-end gap-1">
@@ -519,7 +541,6 @@ export default function ProductDetail() {
                   </aside>
 
                   <div>
-                    {/* Tighter vertical rhythm */}
                     <div className="space-y-3 max-w-xl">
                       {[
                         { title: "Like it!", by: "SAMMY R.", rating: 5, verified: true, date: "26/09/2024", country: "United States" },
@@ -549,7 +570,6 @@ export default function ProductDetail() {
                       ))}
                     </div>
 
-                    {/* Smaller CTA */}
                     <div className="mt-4 flex justify-center">
                       <button className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-purple-800">
                         READ ALL {item.reviewCount || 120} REVIEWS
@@ -565,19 +585,19 @@ export default function ProductDetail() {
           </div>
         </div>
 
-        {/* YOU MIGHT ALSO LIKE */}
+    
         <section className="mt-10">
           <div className="max-w-7xl mx-auto px-6 lg:px-4 mb-2">
             <Header text="YOU MIGHT ALSO LIKE" size="medium" className="text-left" />
           </div>
 
-          {/* Hide inner h2 inside ProductCardGallery */}
+        
           <div className="[&_h2]:hidden">
             <ProductCardGallery showButton={false} />
           </div>
         </section>
 
-        {/* NEWSLETTER */}
+        
         <section className="mt-10">
           <NewsletterBanner />
         </section>

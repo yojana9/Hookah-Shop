@@ -1,0 +1,3 @@
+const BASE = (import.meta.env.VITE_API_URL || "http://localhost:1337").replace(/\/+$/, "");
+export async function login(identifier, password){const r=await fetch(`${BASE}/api/auth/local`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({identifier,password})});const d=await r.json();if(!r.ok)throw new Error(d?.error?.message||"Login failed");return d;}
+export async function register(username,email,password){const r=await fetch(`${BASE}/api/auth/local/register`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username,email,password})});const d=await r.json();if(!r.ok)throw new Error(d?.error?.message||"Register failed");return d;}
